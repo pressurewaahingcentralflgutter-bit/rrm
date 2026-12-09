@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LiteYouTube } from '@/components/LiteYouTube';
 import {
   Car,
   Leaf,
@@ -246,20 +247,13 @@ export function ExteriorCleaningSection() {
               content="https://www.youtube.com/watch?v=i4B89TGkM5Y"
             />
 
-            {/* 16:9 responsive wrapper */}
-            <div className="relative w-full aspect-video bg-slate-900">
-              <iframe
-                className="absolute inset-0 w-full h-full"
-                src="https://www.youtube.com/embed/i4B89TGkM5Y?si=oCCJlD7OuiUNVnX9"
-                title="Professional Exterior Cleaning & Pressure Washing — Latest Project"
-                aria-label="YouTube video: Professional Exterior Cleaning and Pressure Washing — latest project by R.R.M External Cleaning Specialist, North West England"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                referrerPolicy="strict-origin-when-cross-origin"
-                allowFullScreen
-                loading="lazy"
-                style={{ border: 0 }}
-              />
-            </div>
+            {/* Facade: loads only a thumbnail until the visitor clicks play,
+                so the heavy YouTube player JS is not downloaded on page
+                load (was a raw <iframe> — homepage speed fix, 2026-12-09). */}
+            <LiteYouTube
+              videoId="i4B89TGkM5Y"
+              title="Professional Exterior Cleaning & Pressure Washing — Latest Project"
+            />
           </div>
 
           {/* Video caption */}
