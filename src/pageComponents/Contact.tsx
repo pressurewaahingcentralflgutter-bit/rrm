@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Layout } from '@/components/layout/Layout';
@@ -10,9 +9,13 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
-import { Phone, Mail, MapPin, Clock, Send, CheckCircle, Loader2 } from 'lucide-react';
+import { Phone, Mail, MapPin, Clock, CheckCircle, Loader2, MessageCircle } from 'lucide-react';
 import { quoteSchema, type QuoteFormData } from '@/lib/bookingSchema';
-import { submitQuoteAction } from '@/lib/bookingActions';
+import {
+  buildQuoteMessage,
+  buildWhatsAppUrl,
+  openWhatsApp,
+} from '@/lib/whatsappBooking';
 
 const SERVICE_OPTIONS = [
   { value: '', label: 'Select a service...' },
@@ -66,8 +69,10 @@ const contactDetails = [
 ];
 
 export default function Contact() {
-  const router = useRouter();
-  const [serverError, setServerError] = useState<string | null>(null);
+  // After a successful submit we keep the WhatsApp URL so the confirmation
+  // state can offer to open it again (e.g. if the popup was blocked).
+  const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null);
+  const [popupBlocked, setPopupBlocked] = useState(false);
 
   const {
     register,
@@ -79,14 +84,15 @@ export default function Contact() {
     mode: 'onTouched',
   });
 
-  async function onSubmit(data: QuoteFormData) {
-    setServerError(null);
-    const result = await submitQuoteAction(data);
-    if (result.success && result.quoteId) {
-      router.replace(`/book/success?id=${result.quoteId}`);
-    } else {
-      setServerError(result.error ?? 'Something went wrong. Please try again.');
-    }
+  // Validation runs first (react-hook-form + zodResolver) — onSubmit only
+  // fires when every field is valid. We then open WhatsApp with the full
+  // quote details pre-filled; nothing is stored in a database.
+  function onSubmit(data: QuoteFormData) {
+    const serviceLabel =
+      SERVICE_OPTIONS.find((o) => o.value === data.service)?.label ?? null;
+    const url = buildWhatsAppUrl(buildQuoteMessage(data, serviceLabel));
+    setWhatsappUrl(url);
+    setPopupBlocked(!openWhatsApp(url));
   }
 
   return (
@@ -165,6 +171,50 @@ export default function Contact() {
                     Fill out the form below and we'll get back to you as soon as possible.
                   </p>
 
+                  {whatsappUrl ? (
+                    /* Confirmation — WhatsApp is open (or blocked). The request
+                       is only confirmed once the customer taps Send in WhatsApp
+                       and Roberto replies; we never claim it is confirmed here. */
+                    <div className="text-center space-y-4 py-4">
+                      <div className="flex justify-center">
+                        <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center">
+                          <CheckCircle className="w-9 h-9 text-green-600" />
+                        </div>
+                      </div>
+                      <div>
+                        <h3 className="text-xl font-bold text-foreground">Opening WhatsApp…</h3>
+                        <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                          Your quote details are ready to send. Tap <strong>Send</strong> in
+                          WhatsApp to confirm your request — we&apos;ll reply within 24 hours.
+                        </p>
+                      </div>
+                      {popupBlocked && (
+                        <p className="text-sm text-destructive font-medium">
+                          Your browser blocked the WhatsApp popup — tap the button below to
+                          open it.
+                        </p>
+                      )}
+                      <a
+                        href={whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center w-full h-12 text-base font-semibold rounded-xl bg-[#25D366] hover:bg-[#1eb856] text-white"
+                      >
+                        <MessageCircle className="w-5 h-5 mr-2" />
+                        Open WhatsApp
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWhatsappUrl(null);
+                          setPopupBlocked(false);
+                        }}
+                        className="text-sm font-medium text-muted-foreground underline underline-offset-2"
+                      >
+                        Edit my details
+                      </button>
+                    </div>
+                  ) : (
                   <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
                     <div className="grid gap-5 sm:grid-cols-2">
                       <div className="space-y-1">
@@ -215,17 +265,11 @@ export default function Contact() {
                       {errors.message && <p className="text-xs text-destructive">{errors.message.message}</p>}
                     </div>
 
-                    {serverError && (
-                      <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
-                        <p className="text-sm text-destructive">{serverError}</p>
-                      </div>
-                    )}
-
                     <Button type="submit" variant="highlight" size="lg" className="w-full" disabled={isSubmitting}>
                       {isSubmitting ? (
                         <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Sending…</>
                       ) : (
-                        <><Send className="mr-2 h-4 w-4" aria-hidden="true" /> Send Message</>
+                        <><MessageCircle className="mr-2 h-4 w-4" aria-hidden="true" /> Send via WhatsApp</>
                       )}
                     </Button>
 
@@ -233,6 +277,7 @@ export default function Contact() {
                       We'll respond within 24 hours. Your information is kept private.
                     </p>
                   </form>
+                  )}
                 </CardContent>
               </Card>
             </div>

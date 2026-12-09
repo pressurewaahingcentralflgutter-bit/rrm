@@ -35,12 +35,16 @@ export function StepSchedule({
   const [bookedSlots, setBookedSlots] = useState<string[]>([])
   const [loadingSlots, setLoadingSlots] = useState(false)
 
-  // Fetch already-booked slots whenever the date changes
+  // Fetch already-booked slots whenever the date changes.
+  // If the Supabase lookup fails (e.g. env vars not set), treat every slot
+  // as available — Roberto confirms the slot on WhatsApp. The .catch is
+  // essential: without it a failed lookup throws a page-level error.
   useEffect(() => {
     if (!selectedDate) return
     setLoadingSlots(true)
     getAvailableSlotsAction(selectedDate)
       .then(setBookedSlots)
+      .catch(() => setBookedSlots([]))
       .finally(() => setLoadingSlots(false))
   }, [selectedDate])
 

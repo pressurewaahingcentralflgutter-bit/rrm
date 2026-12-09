@@ -1,15 +1,19 @@
 'use client'
 
 import { useState, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
-import { CheckCircle2 } from 'lucide-react'
+import { CheckCircle2, MessageCircle } from 'lucide-react'
 import { StepScope } from './StepScope'
 import { StepSchedule } from './StepSchedule'
 import { StepContact } from './StepContact'
 import { BookingDrawer } from './BookingDrawer'
 import { calculateEstimate } from '@/data/bookingServices'
-import { submitBookingAction } from '@/lib/bookingActions'
+import { bookingSchema } from '@/lib/bookingSchema'
+import {
+  buildBookingMessage,
+  buildWhatsAppUrl,
+  openWhatsApp,
+} from '@/lib/whatsappBooking'
 import type { ContactFormData } from '@/lib/bookingSchema'
 import type { ServiceId, PropertyType, WizardFormState } from '@/types/booking'
 
@@ -34,12 +38,14 @@ const INITIAL_STATE: WizardFormState = {
 }
 
 export function BookingWizard() {
-  const router = useRouter()
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [form, setForm] = useState<WizardFormState>(INITIAL_STATE)
   const [contactValid, setContactValid] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // After a successful submit we keep the WhatsApp URL so the confirmation
+  // state can offer to open it again (e.g. if the popup was blocked).
+  const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null)
+  const [popupBlocked, setPopupBlocked] = useState(false)
 
   const { durationHours, estimatedPrice } = calculateEstimate(
     form.services,
@@ -54,7 +60,7 @@ export function BookingWizard() {
   const step2Valid = form.scheduledDate !== '' && form.scheduledTime !== ''
 
   const nextLabel =
-    step === 1 ? 'Choose Date' : step === 2 ? 'Your Details' : 'Confirm Booking'
+    step === 1 ? 'Choose Date' : step === 2 ? 'Your Details' : 'Send via WhatsApp'
 
   const nextDisabled =
     (step === 1 && !step1Valid) ||
@@ -77,35 +83,36 @@ export function BookingWizard() {
     }
   }
 
-  async function handleSubmit() {
-    setIsSubmitting(true)
+  // Step 3 submit. The "Send via WhatsApp" button is disabled unless the
+  // contact step is valid, so this only runs with valid data — the
+  // safeParse below is a safety net. We open WhatsApp with the full booking
+  // details pre-filled; nothing is stored in a database.
+  function handleSubmit() {
     setError(null)
-    try {
-      const result = await submitBookingAction({
-        services: form.services,
-        propertyType: form.propertyType as PropertyType,
-        bedroomCount: form.propertyType !== 'commercial' ? form.bedroomCount : undefined,
-        scheduledDate: form.scheduledDate,
-        scheduledTime: form.scheduledTime,
-        customer: {
-          name: form.name,
-          phone: form.phone,
-          email: form.email,
-          postalCode: form.postalCode,
-          address: form.address,
-          notes: form.notes || undefined,
-        },
-      })
-      if (result.success && result.bookingId) {
-        router.push(`/book/success?id=${result.bookingId}`)
-      } else {
-        setError(result.error ?? 'Something went wrong. Please try again.')
-      }
-    } catch {
-      setError('Network error. Please try again.')
-    } finally {
-      setIsSubmitting(false)
+    const data = {
+      services: form.services,
+      propertyType: form.propertyType as PropertyType,
+      bedroomCount: form.propertyType !== 'commercial' ? form.bedroomCount : undefined,
+      scheduledDate: form.scheduledDate,
+      scheduledTime: form.scheduledTime,
+      customer: {
+        name: form.name,
+        phone: form.phone,
+        email: form.email,
+        postalCode: form.postalCode,
+        address: form.address,
+        notes: form.notes || undefined,
+      },
     }
+    if (!bookingSchema.safeParse(data).success) {
+      setError('Please check your details and try again.')
+      return
+    }
+    const url = buildWhatsAppUrl(
+      buildBookingMessage(data, estimatedPrice, durationHours)
+    )
+    setWhatsappUrl(url)
+    setPopupBlocked(!openWhatsApp(url))
   }
 
   const handleContactChange = useCallback(
@@ -180,6 +187,55 @@ export function BookingWizard() {
 
       {/* Step content */}
       <main className="px-4 pt-6 pb-36">
+        {whatsappUrl ? (
+          /* Confirmation — WhatsApp is open (or blocked). The booking is
+             only confirmed once the customer taps Send in WhatsApp and
+             Roberto replies; we never claim it is confirmed here. */
+          <div className="max-w-sm mx-auto text-center space-y-4 pt-6">
+            <div className="flex justify-center">
+              <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center">
+                <CheckCircle2 className="w-9 h-9 text-green-600" />
+              </div>
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-foreground">Opening WhatsApp…</h2>
+              <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                Your booking details are ready to send. Tap <strong>Send</strong> in
+                WhatsApp to confirm your booking request — we&apos;ll reply to confirm
+                your slot.
+              </p>
+            </div>
+            {popupBlocked && (
+              <p className="text-sm text-destructive font-medium">
+                Your browser blocked the WhatsApp popup — tap the button below to
+                open it.
+              </p>
+            )}
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center w-full h-12 text-base font-semibold rounded-xl bg-[#25D366] hover:bg-[#1eb856] text-white"
+            >
+              <MessageCircle className="w-5 h-5 mr-2" />
+              Open WhatsApp
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setForm(INITIAL_STATE)
+                setStep(1)
+                setContactValid(false)
+                setWhatsappUrl(null)
+                setPopupBlocked(false)
+              }}
+              className="text-sm font-medium text-muted-foreground underline underline-offset-2"
+            >
+              Make another booking
+            </button>
+          </div>
+        ) : (
+        <>
         <div
           className="animate-in fade-in-0 duration-200"
           key={step}
@@ -223,9 +279,12 @@ export function BookingWizard() {
             <p className="text-sm text-destructive font-medium">{error}</p>
           </div>
         )}
+        </>
+        )}
       </main>
 
-      {/* Sticky bottom drawer */}
+      {/* Sticky bottom drawer — hidden once WhatsApp is open */}
+      {!whatsappUrl && (
       <BookingDrawer
         step={step}
         services={form.services}
@@ -239,8 +298,8 @@ export function BookingWizard() {
         onBack={goBack}
         nextLabel={nextLabel}
         nextDisabled={nextDisabled}
-        isSubmitting={isSubmitting}
       />
+      )}
     </div>
   )
 }

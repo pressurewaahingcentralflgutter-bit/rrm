@@ -1,10 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Loader2, Shield, Clock, Lock } from 'lucide-react'
+import { Shield, Clock, Lock, CheckCircle2, MessageCircle } from 'lucide-react'
 import {
   Form,
   FormControl,
@@ -17,7 +16,11 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { quoteSchema, type QuoteFormData } from '@/lib/bookingSchema'
-import { submitQuoteAction } from '@/lib/bookingActions'
+import {
+  buildQuoteMessage,
+  buildWhatsAppUrl,
+  openWhatsApp,
+} from '@/lib/whatsappBooking'
 
 const SERVICE_OPTIONS = [
   { value: '', label: 'Select a service...' },
@@ -35,9 +38,10 @@ const SERVICE_OPTIONS = [
 ]
 
 export function QuoteForm() {
-  const router = useRouter()
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // After a successful submit we keep the WhatsApp URL so the confirmation
+  // state can offer to open it again (e.g. if the popup was blocked).
+  const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null)
+  const [popupBlocked, setPopupBlocked] = useState(false)
 
   const form = useForm<QuoteFormData>({
     resolver: zodResolver(quoteSchema),
@@ -52,21 +56,15 @@ export function QuoteForm() {
     mode: 'onTouched',
   })
 
-  async function onSubmit(data: QuoteFormData) {
-    setIsSubmitting(true)
-    setError(null)
-    try {
-      const result = await submitQuoteAction(data)
-      if (result.success && result.quoteId) {
-        router.replace(`/book/success?id=${result.quoteId}`)
-      } else {
-        setError(result.error ?? 'Something went wrong. Please try again.')
-      }
-    } catch {
-      setError('Network error. Please try again.')
-    } finally {
-      setIsSubmitting(false)
-    }
+  // Validation runs first (react-hook-form + zodResolver) — onSubmit only
+  // fires when every field is valid. We then open WhatsApp with the full
+  // quote details pre-filled; nothing is stored in a database.
+  function onSubmit(data: QuoteFormData) {
+    const serviceLabel =
+      SERVICE_OPTIONS.find((o) => o.value === data.service)?.label ?? null
+    const url = buildWhatsAppUrl(buildQuoteMessage(data, serviceLabel))
+    setWhatsappUrl(url)
+    setPopupBlocked(!openWhatsApp(url))
   }
 
   return (
@@ -83,6 +81,50 @@ export function QuoteForm() {
       {/* Form card */}
       <div className="px-4 pb-16 -mt-4">
         <div className="max-w-lg mx-auto bg-card rounded-2xl border shadow-sm overflow-hidden">
+          {whatsappUrl ? (
+            /* Confirmation — WhatsApp is open (or blocked). The booking is
+               only confirmed once the customer taps Send in WhatsApp and
+               Roberto replies; we never claim it is confirmed here. */
+            <div className="p-6 text-center space-y-4">
+              <div className="flex justify-center">
+                <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center">
+                  <CheckCircle2 className="w-9 h-9 text-green-600" />
+                </div>
+              </div>
+              <div>
+                <h2 className="text-xl font-bold text-foreground">Opening WhatsApp…</h2>
+                <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                  Your quote details are ready to send. Tap <strong>Send</strong> in
+                  WhatsApp to confirm your request — we&apos;ll reply within 24 hours.
+                </p>
+              </div>
+              {popupBlocked && (
+                <p className="text-sm text-destructive font-medium">
+                  Your browser blocked the WhatsApp popup — tap the button below to
+                  open it.
+                </p>
+              )}
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center w-full h-12 text-base font-semibold rounded-xl bg-[#25D366] hover:bg-[#1eb856] text-white"
+              >
+                <MessageCircle className="w-5 h-5 mr-2" />
+                Open WhatsApp
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setWhatsappUrl(null)
+                  setPopupBlocked(false)
+                }}
+                className="text-sm font-medium text-muted-foreground underline underline-offset-2"
+              >
+                Edit my details
+              </button>
+            </div>
+          ) : (
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)}>
               <div className="p-6 space-y-5">
@@ -227,27 +269,13 @@ export function QuoteForm() {
                   )}
                 />
 
-                {/* Error */}
-                {error && (
-                  <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/20">
-                    <p className="text-sm text-destructive font-medium">{error}</p>
-                  </div>
-                )}
-
-                {/* Submit */}
+                {/* Submit — opens WhatsApp with the details pre-filled */}
                 <Button
                   type="submit"
-                  disabled={isSubmitting}
                   className="w-full h-12 text-base font-semibold rounded-xl bg-primary hover:bg-primary/90"
                 >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                      Sending…
-                    </>
-                  ) : (
-                    'Send Message'
-                  )}
+                  <MessageCircle className="w-4 h-4 mr-2" />
+                  Send via WhatsApp
                 </Button>
 
                 {/* Privacy note */}
@@ -275,6 +303,7 @@ export function QuoteForm() {
               </div>
             </form>
           </Form>
+          )}
         </div>
       </div>
     </div>
