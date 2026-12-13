@@ -1,4 +1,10 @@
 import type { NextConfig } from 'next';
+import { initOpenNextCloudflareForDev } from '@opennextjs/cloudflare';
+
+// Makes Cloudflare bindings (R2, Images, vars/secrets from .dev.vars)
+// available during `next dev`. No-op in production builds.
+// See https://opennext.js.org/cloudflare/get-started
+initOpenNextCloudflareForDev();
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
