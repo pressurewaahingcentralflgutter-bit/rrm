@@ -1,0 +1,11 @@
+{
+  // RRM static site on Cloudflare Workers (static assets only, no server code).
+  // Build: npm run build  ->  out/
+  // Deploy: npx wrangler deploy
+  "name": "rrm",
+  "compatibility_date": "2025-05-05",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page"
+  }
+}
