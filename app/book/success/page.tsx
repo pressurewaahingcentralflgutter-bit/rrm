@@ -1,19 +1,16 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Suspense } from 'react'
 import { CheckCircle2, Phone, Clock, MessageSquare, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { SuccessReference } from './SuccessReference'
 
 export const metadata: Metadata = {
   title: { absolute: 'Quote Request Received | R.R.M' },
   robots: { index: false },
 }
 
-interface PageProps {
-  searchParams: Promise<{ id?: string }>
-}
-
-export default async function BookingSuccessPage({ searchParams }: PageProps) {
-  const { id } = await searchParams
+export default function BookingSuccessPage() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -38,18 +35,10 @@ export default async function BookingSuccessPage({ searchParams }: PageProps) {
             </p>
           </div>
 
-          {/* Reference */}
-          {id && (
-            <div className="bg-muted rounded-xl p-4 text-left">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">
-                Reference Number
-              </p>
-              <p className="font-mono text-lg font-bold text-foreground">{id}</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Keep this for your records.
-              </p>
-            </div>
-          )}
+          {/* Reference (from ?id=, read client-side — static export) */}
+          <Suspense fallback={null}>
+            <SuccessReference />
+          </Suspense>
 
           {/* What happens next */}
           <div className="text-left space-y-3">

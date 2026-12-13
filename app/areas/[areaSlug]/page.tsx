@@ -37,6 +37,28 @@ const areaMetadata: Record<string, { title: string; description: string; county:
   },
 };
 
+// Static export: prerender every area in AreaPage's areasData.
+// (These URLs 301 to /locations/<slug> via public/_redirects; the pages
+// are still built so no public page is dropped in the static conversion.)
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return [
+    'newton-le-willows',
+    'golborne',
+    'lowton',
+    'haydock',
+    'earlestown',
+    'burtonwood',
+    'ashton-in-makerfield',
+    'huyton',
+    'warrington',
+    'lymm',
+    'wigan',
+    'greater-manchester',
+  ].map((areaSlug) => ({ areaSlug }));
+}
+
 export async function generateMetadata({
   params,
 }: {

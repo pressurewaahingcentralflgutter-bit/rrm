@@ -6,6 +6,9 @@ import { locations } from '@/data/locations';
 import { problems } from '@/data/problems';
 import { surfaces } from '@/data/surfaces';
 
+// Static export: generate sitemap.xml at build time.
+export const dynamic = 'force-static';
+
 const BASE_URL = 'https://rrmexternalcleaningspecialist.co.uk';
 
 /**

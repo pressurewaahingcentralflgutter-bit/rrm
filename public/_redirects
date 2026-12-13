@@ -1,0 +1,32 @@
+# Cloudflare Pages redirects — moved from next.config.ts redirects()
+# (unsupported with output: 'export'). All 301, same as before.
+# www -> apex is domain-level: set up in Cloudflare Bulk Redirects.
+# Trailing-slash -> no-slash is handled natively by Pages pretty URLs.
+
+# Old SPA index.html fallback
+/index.html / 301
+
+# Old SPA gallery page
+/gallery /services 301
+
+# Areas are canonical to locations
+/areas /locations 301
+/areas/* /locations/:splat 301
+
+# Old .html extensions
+/about.html /about 301
+/contact.html /contact 301
+/services.html /services 301
+/faq.html /faq 301
+/privacy-policy.html /privacy-policy 301
+/terms-conditions.html /terms-conditions 301
+
+# Alternate URL patterns people might try
+/service/* /services/:splat 301
+/location/* /locations/:splat 301
+/area/* /areas/:splat 301
+/problem/* /problems/:splat 301
+/surface/* /surfaces/:splat 301
+/privacy /privacy-policy 301
+/terms /terms-conditions 301
+/faqs /faq 301

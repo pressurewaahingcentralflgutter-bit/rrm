@@ -1,14 +1,13 @@
 // WhatsApp booking — the booking/quote forms send the customer's details
-// to Roberto on WhatsApp instead of writing to Supabase. The Supabase
-// booking path (bookingActions.ts / bookingStore.ts) is kept for the admin
-// panel, which still reads OLD Supabase bookings; NEW WhatsApp bookings do
-// NOT appear in the admin panel.
+// to Roberto on WhatsApp. There is no backend: the site is a static export
+// (Cloudflare Pages drag-and-drop), so this client-side wa.me link IS the
+// booking system.
 
 import { BOOKING_SERVICES, PROPERTY_TYPE_OPTIONS, formatTime24to12 } from '@/data/bookingServices'
 import type { BookingFormData, QuoteFormData } from '@/lib/bookingSchema'
 
-// Confirmed WhatsApp number — same as the floating WhatsAppButton and the
-// "send photos via WhatsApp" link in StepContact. Do not change.
+// Confirmed WhatsApp number — same as the floating WhatsAppButton.
+// Do not change.
 export const WHATSAPP_NUMBER = '447845463877'
 
 export function buildWhatsAppUrl(message: string): string {

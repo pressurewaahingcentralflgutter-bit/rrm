@@ -107,7 +107,7 @@ export function Hero() {
             {/* Social proof overlay on image */}
             <div className="relative">
               <Image
-                src="/img1.png"
+                src="/img1.jpg"
                 alt="R.R.M jet washing and exterior cleaning in action — North West"
                 width={512}
                 height={384}
